@@ -19,12 +19,19 @@ type accountRepository struct{}
 
 // Create implements storage.AccountRepository.
 func (r *accountRepository) Create(ctx context.Context, account storage.Account) (storage.Account, error) {
-	tx, err := txFromContext(ctx)
+	scope, err := scopeFromContext(ctx)
 	if err != nil {
 		return storage.Account{}, err
 	}
 
-	row, err := sqlcgen.New(tx).CreateAccount(ctx, sqlcgen.CreateAccountParams{
+	// CreateAccount takes tenant_id from its caller, so this comparison is
+	// the repository's own layer for inserts. The policy still refuses a
+	// mismatch that gets past it.
+	if account.TenantID != scope.tenantID {
+		return storage.Account{}, storage.ErrTenantMismatch
+	}
+
+	row, err := sqlcgen.New(scope.tx).CreateAccount(ctx, sqlcgen.CreateAccountParams{
 		TenantID:     account.TenantID,
 		Email:        account.Email,
 		PasswordHash: ptrToText(account.PasswordHash),

@@ -519,28 +519,36 @@ func TestAccountRepository_IsolatesTenants(t *testing.T) {
 			t.Errorf("List returned %d accounts, want exactly tenant A's own", len(list))
 		}
 
+		// The repository refuses before it sends a statement, so the
+		// transaction stays usable and commits. The policy's own refusal of
+		// the same insert is covered in TestRowLevelSecurity.
+		_, err = accounts.Create(ctx, storage.Account{
+			TenantID: tenantB.ID,
+			Email:    "mallory@b.example",
+			Role:     storage.AccountRoleOffice,
+			Status:   storage.AccountStatusActive,
+		})
+		if !errors.Is(err, storage.ErrTenantMismatch) {
+			t.Errorf("Create for another tenant: %v, want ErrTenantMismatch", err)
+		}
+
 		return nil
 	})
 	if err != nil {
 		t.Fatalf("WithTenant: %v", err)
 	}
 
-	// A refused write aborts the whole transaction, so WithTenant returns
-	// the policy error instead of committing. This runs in its own scope
-	// for that reason: inside the scope above, the abort would turn the
-	// commit of the reads into a rollback.
-	err = env.store.WithTenant(ctx, tenantA.ID, func(ctx context.Context) error {
-		_, err := env.store.Accounts().Create(ctx, storage.Account{
-			TenantID: tenantB.ID,
-			Email:    "mallory@b.example",
-			Role:     storage.AccountRoleOffice,
-			Status:   storage.AccountStatusActive,
-		})
+	if got := env.adminCountAccounts(t, accountA.ID, accountB.ID); got != 2 {
+		t.Errorf("admin sees %d of the 2 accounts after the refused Create, want 2", got)
+	}
 
-		return err
-	})
-	if code := pgErrorCode(err); code != sqlstateInsufficientPrivilege {
-		t.Errorf("Create for another tenant: SQLSTATE %q (err %v), want %q", code, err, sqlstateInsufficientPrivilege)
+	var n int
+	if err := env.admin.QueryRow(ctx, `SELECT count(*) FROM accounts WHERE email = 'mallory@b.example'`).Scan(&n); err != nil {
+		t.Fatalf("count refused account as admin: %v", err)
+	}
+
+	if n != 0 {
+		t.Errorf("refused Create left %d rows, want 0", n)
 	}
 }
 

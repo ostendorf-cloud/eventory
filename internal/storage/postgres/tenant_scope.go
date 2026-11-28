@@ -13,10 +13,18 @@ import (
 	"github.com/ostendorf-cloud/eventory/internal/storage"
 )
 
-// txContextKey is the unexported type that keys the scoped transaction in
-// a context, per go-conventions: a context value carries request
-// metadata, keyed by a type nothing outside this package can construct.
+// txContextKey is the unexported type that keys the tenant scope in a
+// context, per go-conventions: a context value carries request metadata,
+// keyed by a type nothing outside this package can construct.
 type txContextKey struct{}
+
+// tenantScope is what WithTenant puts on the context: the transaction and
+// the tenant it was scoped to. A repository method compares a caller
+// supplied tenant id against tenantID before it writes.
+type tenantScope struct {
+	tx       pgx.Tx
+	tenantID uuid.UUID
+}
 
 // WithTenant implements storage.TenantScope. It opens a transaction,
 // scopes it to tenantID for its entire duration via
@@ -48,7 +56,7 @@ func (s *Store) WithTenant(ctx context.Context, tenantID uuid.UUID, fn func(ctx 
 		return fmt.Errorf("scope transaction to tenant: %w", err)
 	}
 
-	if err := fn(context.WithValue(ctx, txContextKey{}, tx)); err != nil {
+	if err := fn(context.WithValue(ctx, txContextKey{}, tenantScope{tx: tx, tenantID: tenantID})); err != nil {
 		return err
 	}
 
@@ -59,15 +67,26 @@ func (s *Store) WithTenant(ctx context.Context, tenantID uuid.UUID, fn func(ctx 
 	return nil
 }
 
-// txFromContext retrieves the transaction WithTenant placed on ctx. A
+// scopeFromContext retrieves the tenant scope WithTenant placed on ctx. A
 // tenant-scoped repository method calls this first and fails with
 // storage.ErrNoTenantScope instead of falling back to the unscoped pool
 // when it is missing. See storage.TenantScope.
-func txFromContext(ctx context.Context) (pgx.Tx, error) {
-	tx, ok := ctx.Value(txContextKey{}).(pgx.Tx)
+func scopeFromContext(ctx context.Context) (tenantScope, error) {
+	scope, ok := ctx.Value(txContextKey{}).(tenantScope)
 	if !ok {
-		return nil, storage.ErrNoTenantScope
+		return tenantScope{}, storage.ErrNoTenantScope
 	}
 
-	return tx, nil
+	return scope, nil
+}
+
+// txFromContext retrieves the transaction of the scope on ctx, with the
+// same failure as scopeFromContext.
+func txFromContext(ctx context.Context) (pgx.Tx, error) {
+	scope, err := scopeFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return scope.tx, nil
 }
