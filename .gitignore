@@ -26,9 +26,11 @@ coverage/
 # which is what a sandboxed run does.
 .pnpm-store/
 
-# Local secrets. .env.example stays tracked; nothing else named *.env does.
+# Local secrets. .env.example stays tracked; nothing else named *.env or .env.* does.
 *.env
 .env
+.env.*
+!.env.example
 
 # dbmate dumps the schema after every "dbmate up". The migrations are the source of truth.
 db/schema.sql
