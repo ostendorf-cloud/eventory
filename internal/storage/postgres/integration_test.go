@@ -649,6 +649,22 @@ func TestAccountsRefuseAnUnknownRole(t *testing.T) {
 	}
 }
 
+func TestTenantsRefuseAnUppercaseSlug(t *testing.T) {
+	t.Parallel()
+
+	env := testEnv(t)
+
+	_, err := env.admin.Exec(context.Background(),
+		`INSERT INTO tenants (slug, name) VALUES ('Acme-' || gen_random_uuid()::text, 'Acme')`)
+	if code := pgErrorCode(err); code != sqlstateCheckViolation {
+		t.Fatalf("insert with an uppercase slug: SQLSTATE %q (err %v), want %q", code, err, sqlstateCheckViolation)
+	}
+
+	if name := pgConstraint(err); name != "tenants_slug_lowercase" {
+		t.Fatalf("insert with an uppercase slug: constraint %q, want tenants_slug_lowercase", name)
+	}
+}
+
 func TestTenantRepository(t *testing.T) {
 	t.Parallel()
 
