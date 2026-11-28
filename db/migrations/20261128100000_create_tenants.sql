@@ -16,12 +16,15 @@
 CREATE TABLE tenants (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     -- Human-readable identifier used in URLs, for example to resolve
-    -- "acme" to a tenant id before any tenant scope is set.
+    -- "acme" to a tenant id before any tenant scope is set. Lower case
+    -- only: a tenant is resolved from the request host, which compares
+    -- case-insensitively, so "Acme" and "acme" must not be two tenants.
     slug text NOT NULL,
     name text NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
     CONSTRAINT tenants_slug_not_empty CHECK (slug <> ''),
+    CONSTRAINT tenants_slug_lowercase CHECK (slug = lower(slug)),
     CONSTRAINT tenants_name_not_empty CHECK (name <> '')
 );
 
