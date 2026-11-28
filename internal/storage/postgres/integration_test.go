@@ -489,20 +489,28 @@ func TestAccountRepository_IsolatesTenants(t *testing.T) {
 			t.Errorf("List returned %d accounts, want exactly tenant A's own", len(list))
 		}
 
-		_, err = accounts.Create(ctx, storage.Account{
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("WithTenant: %v", err)
+	}
+
+	// A refused write aborts the whole transaction, so WithTenant returns
+	// the policy error instead of committing. This runs in its own scope
+	// for that reason: inside the scope above, the abort would turn the
+	// commit of the reads into a rollback.
+	err = env.store.WithTenant(ctx, tenantA.ID, func(ctx context.Context) error {
+		_, err := env.store.Accounts().Create(ctx, storage.Account{
 			TenantID: tenantB.ID,
 			Email:    "mallory@b.example",
 			Role:     storage.AccountRoleOffice,
 			Status:   storage.AccountStatusActive,
 		})
-		if code := pgErrorCode(err); code != sqlstateInsufficientPrivilege {
-			t.Errorf("Create for another tenant: SQLSTATE %q (err %v), want %q", code, err, sqlstateInsufficientPrivilege)
-		}
 
-		return nil
+		return err
 	})
-	if err != nil {
-		t.Fatalf("WithTenant: %v", err)
+	if code := pgErrorCode(err); code != sqlstateInsufficientPrivilege {
+		t.Errorf("Create for another tenant: SQLSTATE %q (err %v), want %q", code, err, sqlstateInsufficientPrivilege)
 	}
 }
 
