@@ -1,8 +1,19 @@
 # Every tool this repository needs, pinned. CI installs from this same file through
 # mise-action, so local and CI run identical versions. Nothing is installed any other way.
 [tools]
+go = "1.27.4"
 task = "3.54"
+# Pinned to the patch, not "2": a golangci-lint release is built against one Go patch and
+# cannot read the stdlib export data of a newer one, so the two versions move together.
+golangci-lint = "2.15.0"
 actionlint = "1.7"
-yamllint = "1.38"
 markdownlint-cli2 = "0.24.2"
+yamllint = "1.38"
 gitleaks = "8.30"
+# dbmate applies db/migrations, sqlc generates the typed queries from them. The two
+# coordinate only through files on disk, so a minor pin each is enough.
+dbmate = "2.38"
+sqlc = "1.31"
+# addlicense has no short name in the mise registry. It is the one entry here
+# that needs the explicit aqua backend prefix to resolve.
+"aqua:google/addlicense" = "1.2.0"
