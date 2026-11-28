@@ -12,7 +12,7 @@ permissions:
 # do the same thing. "--trusted-hosts github.com" lets Task load the remote agents-md include.
 jobs:
   fmt:
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -20,7 +20,7 @@ jobs:
       - run: task --trusted-hosts github.com lint:fmt
 
   golangci-config:
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -31,7 +31,7 @@ jobs:
   # it first, so a shared key would silently drop the other jobs' saves. A miss falls back to
   # a sibling's cache, which is incomplete rather than wrong.
   vet:
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -50,7 +50,7 @@ jobs:
       - run: task --trusted-hosts github.com lint:vet
 
   golangci:
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -71,7 +71,7 @@ jobs:
       - run: task --trusted-hosts github.com lint:golangci
 
   markdownlint:
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -79,7 +79,7 @@ jobs:
       - run: task --trusted-hosts github.com lint:markdown
 
   yamllint:
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -87,7 +87,7 @@ jobs:
       - run: task --trusted-hosts github.com lint:yaml
 
   actionlint:
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -95,7 +95,7 @@ jobs:
       - run: task --trusted-hosts github.com lint:actions
 
   gitleaks:
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -105,7 +105,7 @@ jobs:
       - run: task --trusted-hosts github.com lint:secrets
 
   generate-check:
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -113,7 +113,7 @@ jobs:
       - run: task --trusted-hosts github.com generate:check
 
   build:
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -132,7 +132,7 @@ jobs:
       - run: task --trusted-hosts github.com build
 
   test:
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -154,7 +154,7 @@ jobs:
   # row level security isolation test through a restricted role. Superusers bypass row level
   # security, so the test creates and uses its own NOSUPERUSER NOBYPASSRLS role.
   integration:
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
       postgres:
@@ -195,7 +195,6 @@ jobs:
   agents-md:
     uses: ostendorf-cloud/workflows/.github/workflows/reusable-agents-md.yaml@v0
     with:
-      runs-on-runner: blacksmith-2vcpu-ubuntu-2404
       mode: fail
 
   # The shared reusable workflow pins addlicense itself and takes the file set as complete
@@ -203,7 +202,6 @@ jobs:
   license:
     uses: ostendorf-cloud/workflows/.github/workflows/reusable-license.yaml@v0
     with:
-      runs-on-runner: blacksmith-2vcpu-ubuntu-2404
       copyright-holder: Simon Ostendorf
       year: "2026"
       license-file: .license-header.txt
@@ -213,5 +211,3 @@ jobs:
 
   renovate-config:
     uses: ostendorf-cloud/workflows/.github/workflows/reusable-renovate-config.yaml@v0
-    with:
-      runs-on-runner: blacksmith-2vcpu-ubuntu-2404

@@ -17,6 +17,4 @@ concurrency:
 jobs:
   signoff:
     uses: ostendorf-cloud/workflows/.github/workflows/reusable-dco.yaml@v0
-    with:
-      runs-on-runner: blacksmith-2vcpu-ubuntu-2404
     secrets: inherit

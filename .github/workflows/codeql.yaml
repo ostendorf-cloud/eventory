@@ -21,5 +21,4 @@ jobs:
   analyze:
     uses: ostendorf-cloud/workflows/.github/workflows/reusable-codeql.yaml@v0
     with:
-      runs-on-runner: blacksmith-2vcpu-ubuntu-2404
       languages: '["go"]'

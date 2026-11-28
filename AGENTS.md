@@ -56,7 +56,6 @@ nothing.
 - A branch that touches `internal/storage/postgres/sqlcgen` rebases onto `main` and runs
   `task generate:sqlc` again. It never hand merges generated code.
 - A migration is a dbmate file with a `-- migrate:up` and a `-- migrate:down` section.
-- Every CI job runs on `blacksmith-2vcpu-ubuntu-2404`, as issue 2 requires.
 
 ## Deviations
 
@@ -68,4 +67,3 @@ nothing.
 - `.yamllint.yaml`'s line-length limit is 140, not the baseline's 120. A pinned action reference
   then fits on one line together with its version comment, as in the organisation's other
   repositories.
-- CI jobs run on `blacksmith-2vcpu-ubuntu-2404`, not `ubuntu-latest`, as issue 2 requires.
