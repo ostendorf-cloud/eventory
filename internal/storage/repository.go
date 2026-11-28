@@ -36,7 +36,8 @@ type TenantRepository interface {
 // inside a context TenantScope.WithTenant produced. See ErrNoTenantScope.
 type AccountRepository interface {
 	// Create fails with ErrConflict when the tenant already holds an
-	// account with the same email, compared case-insensitively.
+	// account with the same email, compared case-insensitively. It fails
+	// with ErrTenantMismatch when account.TenantID is not the scoped tenant.
 	Create(ctx context.Context, account Account) (Account, error)
 	FindByID(ctx context.Context, id uuid.UUID) (Account, error)
 	// FindByEmail compares case-insensitively.

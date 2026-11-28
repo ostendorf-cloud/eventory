@@ -18,4 +18,10 @@ var (
 	// a context that TenantScope.WithTenant did not produce. There is
 	// deliberately no fallback to an unscoped query. See TenantScope.
 	ErrNoTenantScope = errors.New("no tenant scope set on context")
+
+	// ErrTenantMismatch is returned by AccountRepository.Create when the
+	// account names a tenant other than the one the context is scoped to.
+	// It is the repository's own check, before the row level security
+	// policy gets a say.
+	ErrTenantMismatch = errors.New("account tenant differs from the tenant scope")
 )

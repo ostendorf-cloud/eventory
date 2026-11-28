@@ -1,10 +1,13 @@
 -- Tenant isolation here is two independent layers, matching
 -- docs/concepts/eventory.md: every query below names tenant_id in its own
--- WHERE clause (or, for CreateAccount, as a column value), and row level
--- security (see db/migrations) enforces the same scope below these queries
--- regardless of what they ask for. Neither layer is trusted alone. A
--- missing or wrong WHERE clause here is still caught by the policy, and a
--- bug in the policy does not leak another tenant's rows on its own either.
+-- WHERE clause, and row level security (see db/migrations) enforces the
+-- same scope below these queries regardless of what they ask for. For
+-- CreateAccount the first layer is not in the SQL: the tenant_id value
+-- comes from the caller, so accountRepository.Create compares it with the
+-- scope of the context before it runs this query. Neither layer is trusted
+-- alone. A missing or wrong WHERE clause here is still caught by the
+-- policy, and a bug in the policy does not leak another tenant's rows on
+-- its own either.
 -- The transaction these queries run in has already been scoped to one
 -- tenant via set_config('app.tenant_id', ...) by postgres.Store.WithTenant.
 -- The NULLIF reads the same value back and folds the empty string a reused
