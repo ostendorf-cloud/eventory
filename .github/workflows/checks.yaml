@@ -190,6 +190,12 @@ jobs:
             ${{ runner.os }}-build-
             ${{ runner.os }}-test-
       - run: dbmate up
+      # Every migrate:down section runs once, then the migrations apply again for the tests.
+      - name: Roll the migrations back and apply them again
+        run: |
+          dbmate rollback
+          dbmate rollback
+          dbmate up
       - run: task --trusted-hosts github.com test:integration
 
   agents-md:
