@@ -1,0 +1,217 @@
+name: checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# One job per check. Every job runs the repository's own task target, so a local run and CI
+# do the same thing. "--trusted-hosts github.com" lets Task load the remote agents-md include.
+jobs:
+  fmt:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78  # v5.3.0
+      - run: task --trusted-hosts github.com lint:fmt
+
+  golangci-config:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78  # v5.3.0
+      - run: task --trusted-hosts github.com lint:golangci-config
+
+  # Each Go job keeps its own cache key: actions/cache reserves a key for whichever job saves
+  # it first, so a shared key would silently drop the other jobs' saves. A miss falls back to
+  # a sibling's cache, which is incomplete rather than wrong.
+  vet:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78  # v5.3.0
+      - name: Cache Go modules and build output
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: ${{ runner.os }}-vet-${{ hashFiles('go.sum', 'mise.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-vet-
+            ${{ runner.os }}-build-
+            ${{ runner.os }}-test-
+      - run: task --trusted-hosts github.com lint:vet
+
+  golangci:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78  # v5.3.0
+      - name: Cache Go modules, build output and golangci-lint
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+            ~/.cache/golangci-lint
+          key: ${{ runner.os }}-golangci-${{ hashFiles('go.sum', 'mise.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-golangci-
+            ${{ runner.os }}-vet-
+            ${{ runner.os }}-build-
+            ${{ runner.os }}-test-
+      - run: task --trusted-hosts github.com lint:golangci
+
+  markdownlint:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78  # v5.3.0
+      - run: task --trusted-hosts github.com lint:markdown
+
+  yamllint:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78  # v5.3.0
+      - run: task --trusted-hosts github.com lint:yaml
+
+  actionlint:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78  # v5.3.0
+      - run: task --trusted-hosts github.com lint:actions
+
+  gitleaks:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78  # v5.3.0
+      - run: task --trusted-hosts github.com lint:secrets
+
+  generate-check:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78  # v5.3.0
+      - run: task --trusted-hosts github.com generate:check
+
+  build:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78  # v5.3.0
+      - name: Cache Go modules and build output
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: ${{ runner.os }}-build-${{ hashFiles('go.sum', 'mise.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-build-
+            ${{ runner.os }}-vet-
+            ${{ runner.os }}-test-
+      - run: task --trusted-hosts github.com build
+
+  test:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78  # v5.3.0
+      - name: Cache Go modules and build output
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: ${{ runner.os }}-test-${{ hashFiles('go.sum', 'mise.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-test-
+            ${{ runner.os }}-vet-
+            ${{ runner.os }}-build-
+      - run: task --trusted-hosts github.com test:go
+
+  # Applies db/migrations with dbmate against a postgres:18 service container, then runs the
+  # row level security isolation test through a restricted role. Superusers bypass row level
+  # security, so the test creates and uses its own NOSUPERUSER NOBYPASSRLS role.
+  integration:
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          # Fake and CI only: the role exists inside a disposable service container for the
+          # lifetime of this job.
+          POSTGRES_PASSWORD: eventory_ci_only_not_a_real_secret
+          POSTGRES_DB: eventory
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://postgres:eventory_ci_only_not_a_real_secret@localhost:5432/eventory?sslmode=disable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78  # v5.3.0
+      - name: Cache Go modules and build output
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: ${{ runner.os }}-integration-${{ hashFiles('go.sum', 'mise.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-integration-
+            ${{ runner.os }}-vet-
+            ${{ runner.os }}-build-
+            ${{ runner.os }}-test-
+      - run: dbmate up
+      - run: task --trusted-hosts github.com test:integration
+
+  agents-md:
+    uses: ostendorf-cloud/workflows/.github/workflows/reusable-agents-md.yaml@v0
+    with:
+      runs-on-runner: blacksmith-2vcpu-ubuntu-2404
+      mode: fail
+
+  # The shared reusable workflow pins addlicense itself and takes the file set as complete
+  # "find" invocations. task lint:license keeps the same invocation for local development.
+  license:
+    uses: ostendorf-cloud/workflows/.github/workflows/reusable-license.yaml@v0
+    with:
+      runs-on-runner: blacksmith-2vcpu-ubuntu-2404
+      copyright-holder: Simon Ostendorf
+      year: "2026"
+      license-file: .license-header.txt
+      addlicense-version: "1.2.0"
+      find-commands: |
+        find . -name "*.go" -not -path "./.claude/worktrees/*" -not -path "*/node_modules/*"
+
+  renovate-config:
+    uses: ostendorf-cloud/workflows/.github/workflows/reusable-renovate-config.yaml@v0
+    with:
+      runs-on-runner: blacksmith-2vcpu-ubuntu-2404

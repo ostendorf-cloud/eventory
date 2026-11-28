@@ -1,0 +1,5 @@
+# actionlint knows only GitHub's own runner labels. The jobs run on Blacksmith runners, as
+# issue 2 requires, so the label is declared here instead of letting every run report it.
+self-hosted-runner:
+  labels:
+    - blacksmith-2vcpu-ubuntu-2404

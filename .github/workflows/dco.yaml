@@ -1,0 +1,22 @@
+name: dco
+
+# Enforcement of the Developer Certificate of Origin, delegated to the organisation's shared
+# reusable workflow. "secrets: inherit" forwards the security app's private key, so the
+# verdict is published as that app's own check run.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  signoff:
+    uses: ostendorf-cloud/workflows/.github/workflows/reusable-dco.yaml@v0
+    with:
+      runs-on-runner: blacksmith-2vcpu-ubuntu-2404
+    secrets: inherit
