@@ -388,6 +388,35 @@ func TestRowLevelSecurity(t *testing.T) {
 		}
 	})
 
+	t.Run("a scoped update that moves an own row to another tenant is refused by the policy", func(t *testing.T) {
+		t.Parallel()
+
+		// The refused statement aborts its transaction, so WithTenant
+		// returns the error instead of committing.
+		err := env.store.WithTenant(context.Background(), tenantA.ID, func(ctx context.Context) error {
+			tx, err := txFromContext(ctx)
+			if err != nil {
+				return err
+			}
+
+			_, err = tx.Exec(ctx, `UPDATE accounts SET tenant_id = $1 WHERE id = $2`, tenantB.ID, accountA.ID)
+
+			return err
+		})
+		if code := pgErrorCode(err); code != sqlstateInsufficientPrivilege {
+			t.Fatalf("move to another tenant: SQLSTATE %q (err %v), want %q", code, err, sqlstateInsufficientPrivilege)
+		}
+
+		var tenantID uuid.UUID
+		if err := env.admin.QueryRow(context.Background(), `SELECT tenant_id FROM accounts WHERE id = $1`, accountA.ID).Scan(&tenantID); err != nil {
+			t.Fatalf("read tenant_id as admin: %v", err)
+		}
+
+		if tenantID != tenantA.ID {
+			t.Fatalf("tenant_id of tenant A's account = %s after a refused move, want %s", tenantID, tenantA.ID)
+		}
+	})
+
 	t.Run("a scoped delete of another tenant's row removes nothing", func(t *testing.T) {
 		t.Parallel()
 
