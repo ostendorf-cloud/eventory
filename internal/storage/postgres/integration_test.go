@@ -8,7 +8,8 @@
 // only Taskfile target that passes "-tags=integration". DATABASE_URL must
 // name a database the migrations in db/migrations were already applied to,
 // through a role that may create roles. Without DATABASE_URL every test
-// here skips.
+// here fails: a run that asked for the integration tag must not pass by
+// skipping the isolation gate.
 
 package postgres
 
@@ -72,14 +73,14 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-// testEnv returns the shared environment, or skips the test when
+// testEnv returns the shared environment, or fails the test when
 // DATABASE_URL is unset.
 func testEnv(t *testing.T) *integrationEnv {
 	t.Helper()
 
 	databaseURL := os.Getenv("DATABASE_URL")
 	if databaseURL == "" {
-		t.Skip("DATABASE_URL is not set")
+		t.Fatal("DATABASE_URL is not set, the integration tests need a migrated Postgres")
 	}
 
 	sharedEnvOnce.Do(func() {
