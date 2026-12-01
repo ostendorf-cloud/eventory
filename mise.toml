@@ -1,8 +1,8 @@
 # Every tool this repository needs, pinned. CI installs from this same file through
 # mise-action, so local and CI run identical versions. Nothing is installed any other way.
 [tools]
-task = "3"
-actionlint = "1"
-yamllint = "1"
+task = "3.54"
+actionlint = "1.7"
+yamllint = "1.38"
 markdownlint-cli2 = "0.24.2"
-gitleaks = "8"
+gitleaks = "8.30"
