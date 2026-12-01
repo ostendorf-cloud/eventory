@@ -1,0 +1,24 @@
+{
+  "config": {
+    // The concept-doc skill fixes these sections and their order. "?" takes the
+    // title, "*" admits any subheadings in between, and nothing else may
+    // reorder or drop a section.
+    "MD043": {
+      "headings": [
+        "?",
+        "## Problem",
+        "*",
+        "## Goals",
+        "*",
+        "## Non goals",
+        "*",
+        "## Approach",
+        "*",
+        "## Alternatives",
+        "*",
+        "## Open questions",
+        "*"
+      ]
+    }
+  }
+}
