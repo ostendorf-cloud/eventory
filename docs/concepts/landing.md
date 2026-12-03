@@ -84,14 +84,23 @@ code.
 - A tenant subdomain and an own domain are the same kind of row. The resolver does not tell them
   apart.
 - A host under the apex is a valid row only with exactly one label in front of the apex. That
-  label follows DNS label rules and is not reserved.
+  label is ASCII letters, digits and hyphen, with no `xn--` prefix, and is not reserved.
+- An own domain row stores the ASCII form, the punycode form. A row in Unicode form is refused.
 - `app` and the reserved labels can never be a tenant slug.
 - Reserved labels, proposed: `www`, `api`, `mail`, `smtp`, `admin`, `auth`, `login`, `status`,
   `docs`, `static`, `assets`, `cdn`, `ftp`. The list is a constant, not a domain.
 - Rows under the apex are checked on write and again at startup. A violation fails startup.
 - The function is pure over those inputs: `Resolve(host)` returns a kind and, for a shop, a tenant.
 - Kinds: `marketing`, `app`, `shop` with a tenant, and `none`.
-- The host is normalised first: lower case, no port, no trailing dot. An empty host is `none`.
+- The resolver reads the `Host` header only. It never reads `X-Forwarded-Host` or `Forwarded`.
+- Assumption to verify when the chart is built: ingress drops or overwrites `X-Forwarded-Host`.
+- The host is normalised first, in this order:
+  - ASCII lower casing only. A byte outside ASCII stays as it is, so no row matches it.
+  - Port stripping: a port after the last colon of a name, or after the closing bracket of an IPv6
+    literal such as `[::1]:8443`.
+  - An IP literal, with or without a port, is `none`.
+  - One trailing dot is removed. A host that still ends in a dot, or has an empty label, is `none`.
+  - An empty host is `none`.
 - Matching is exact. No suffix match, no pattern match, no `www` handling in code.
 - A subdomain of the apex is a shop only when its exact host is in the table. Any other answers
   `none`, so an unregistered slug is a 404 and not a default shop.
@@ -116,7 +125,16 @@ code.
 | an unregistered subdomain of the apex | `none` |
 | a reserved label under the apex, such as `www` | `none` |
 | a subdomain of a subdomain, such as `x.acme.<apex>` | `none` |
-| apex with a port, upper case or trailing dot | `marketing` |
+| apex in upper case | `marketing` |
+| apex with a port | `marketing` |
+| apex with one trailing dot | `marketing` |
+| apex with two trailing dots | `none` |
+| an IPv6 literal with a port, such as `[::1]:8443` | `none` |
+| a host with a non ASCII character | `none` |
+| a tenant slug with an `xn--` prefix, on write | refused |
+| an own domain in Unicode form, on write | refused |
+| `X-Forwarded-Host` naming a shop, `Host` naming the apex | `marketing` |
+| an empty host | `none` |
 | a shop host equal to the apex or the app host | refused on write |
 | a shop host equal to the apex or the app host, found at startup | startup fails |
 | a reserved or two label row under the apex, on write | refused |
