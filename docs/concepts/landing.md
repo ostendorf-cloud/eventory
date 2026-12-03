@@ -13,8 +13,8 @@ code.
 - Interest is recorded nowhere, so nobody can be told when the product opens.
 - A waitlist collects personal data and sends advertising mail, which needs proven consent.
 - The application sits behind a login and cannot carry public pages or legal texts.
-- One Go service will answer three audiences: marketing visitors, tenant users and shop visitors.
-  A request for the wrong audience on a host must not be served by whatever handler is nearest.
+- Three audiences share one domain: marketing visitors, tenant users and shop visitors. Two
+  binaries serve them. A request on the wrong host must not be served by the nearest handler.
 - The shop already resolves its tenant from the request host. Nothing yet says what happens for a
   host that is not a tenant's.
 
@@ -23,8 +23,8 @@ code.
 - The apex serves prerendered pages in German and English under `/de` and `/en`.
 - Every page of the landing and of the application carries a footer with the legal links.
 - The imprint and the privacy policy exist on the landing in both languages, light and dark.
-- `/imprint`, `/impressum`, `/privacy`, `/datenschutz`, `/terms` and `/agb` on the app host answer
-  a 3xx to the landing.
+- `/imprint`, `/impressum`, `/privacy`, `/datenschutz` and `/datenschutzerklaerung` on the app host
+  answer a 3xx to the landing. `/terms` and `/agb` exist on neither host until there is a price.
 - A visitor joins the waitlist with double opt-in. A test proves that no mail but the
   confirmation mail reaches an unconfirmed address.
 - The page says Eventory is in development. Every capability is worded as planned, never as
@@ -37,17 +37,21 @@ code.
   data.
 - Host resolution returns exactly one of apex, app, shop with one tenant, or none. A test covers
   each result.
+- A tenant has a shop at `<tenant>.<domain>` or at its own domain, both from one table.
 - A host that matches nothing is refused. No default handler and no default tenant answers it.
+- `app` and reserved labels can never be a tenant slug.
 - The domain appears in no code, text or test. A check fails on a literal domain.
 
 ## Non goals
 
 - A signup flow. The app has no self registration, so the page never promises one.
 - A price, a price table or a checkout.
-- Terms of use for the app. The page carries none until Eventory sells something.
+- Terms of use for the app, the `/terms` and `/agb` routes and their redirects. All wait for the
+  first price.
 - Sending the launch notice or product news. This concept covers collecting and confirming.
 - A newsletter tool, HTML mail, mail tracking or a cookie banner.
-- A wildcard or subdomain scheme for tenants. A shop host is an exact entry.
+- Pattern matching of hosts. A shop host is an exact entry, never a rule that covers unknown hosts.
+- Self service slug choice. Who picks and approves a slug is an open question.
 - Anything govue provides or should provide. A missing piece is a govue issue first.
 - Registering the domain or setting its DNS. That belongs to the infrastructure repository.
 
@@ -71,14 +75,26 @@ code.
 ### Host resolution
 
 - One package owns the decision. Every handler asks it. No handler reads `Host` itself.
+- Hosts of the domain: the apex is the landing, `app.<domain>` is the basic app and
+  `<tenant>.<domain>` is a shop. A tenant may also bring its own domain.
 - Inputs: `APEX_HOST`, `APP_HOST` and a table of shop hosts. `APP_HOST` defaults to `app.` plus
   `APEX_HOST`.
-- Apex and app host are configuration. Shop hosts are data, so a tenant domain needs no release.
+- Apex and app host are configuration. Shop hosts are data, so a tenant host needs no release.
 - Table `tenant_hosts` holds a unique `host` and a `tenant_id`. It is read through a repository.
+- A tenant subdomain and an own domain are the same kind of row. The resolver does not tell them
+  apart.
+- A host under the apex is a valid row only with exactly one label in front of the apex. That
+  label follows DNS label rules and is not reserved.
+- `app` and the reserved labels can never be a tenant slug.
+- Reserved labels, proposed: `www`, `api`, `mail`, `smtp`, `admin`, `auth`, `login`, `status`,
+  `docs`, `static`, `assets`, `cdn`, `ftp`. The list is a constant, not a domain.
+- Rows under the apex are checked on write and again at startup. A violation fails startup.
 - The function is pure over those inputs: `Resolve(host)` returns a kind and, for a shop, a tenant.
 - Kinds: `marketing`, `app`, `shop` with a tenant, and `none`.
 - The host is normalised first: lower case, no port, no trailing dot. An empty host is `none`.
-- Matching is exact. No suffix match, no wildcard, no `www` handling in code.
+- Matching is exact. No suffix match, no pattern match, no `www` handling in code.
+- A subdomain of the apex is a shop only when its exact host is in the table. Any other answers
+  `none`, so an unregistered slug is a 404 and not a default shop.
 - A shop host equal to `APEX_HOST` or `APP_HOST` is refused on write and at startup.
 - `none` answers `404` with no body that names a tenant. It never falls through to a default.
 - The application binary serves `app` and `shop` only. A `marketing` host on it is refused.
@@ -93,12 +109,27 @@ code.
 | --- | --- |
 | apex | `marketing` |
 | `app.<apex>` | `app` |
-| a registered shop host | `shop` with its tenant |
-| a second registered shop host | `shop` with its own tenant |
+| a registered own domain of a tenant | `shop` with its tenant |
+| a second registered own domain | `shop` with its own tenant |
+| a registered tenant subdomain | `shop` with its tenant |
 | an unregistered host | `none` |
+| an unregistered subdomain of the apex | `none` |
+| a reserved label under the apex, such as `www` | `none` |
+| a subdomain of a subdomain, such as `x.acme.<apex>` | `none` |
 | apex with a port, upper case or trailing dot | `marketing` |
-| a subdomain of the apex that is not `app` | `none` |
 | a shop host equal to the apex or the app host | refused on write |
+| a shop host equal to the apex or the app host, found at startup | startup fails |
+| a reserved or two label row under the apex, on write | refused |
+| a reserved or two label row under the apex, found at startup | startup fails |
+
+Consequences for DNS, certificates and cookies:
+
+- Tenant subdomains need a wildcard record and a wildcard certificate for `*.<domain>`.
+- The infrastructure repository owns both. A follow up issue there is an open question below.
+- A wildcard certificate needs a DNS based challenge. Not verified for the issuer in use.
+- The wildcard answers for unregistered slugs too. The resolver then returns 404 for them.
+- Cookies carry no `Domain` attribute, so a shop host never receives an app session. Not verified
+  for Eventory.
 
 ### Legal pages and footer
 
@@ -154,7 +185,11 @@ code.
 - A separate repository for the landing: duplicates tooling, and a copied theme drifts unseen.
 - Resolve the host in ingress only: a misrouted request would reach the wrong handler unchecked.
 - Fall back to a default tenant for an unknown host: leaks one tenant's catalogue to any host.
-- Wildcard tenant subdomains: needs wildcard DNS and certificates, and the first tenant has none.
+- Tenant subdomains only, no own domains: the first shop is `shop.ostendorf.tech`.
+- Shops under a path such as `/shop/<tenant>`: the shop already resolves its tenant from the host.
+- Matching a pattern such as `*.<domain>` to a tenant slug: an unknown slug must answer 404, and
+  only an exact lookup guarantees it.
+- Own domains only, no subdomains: every tenant would need its own DNS and certificate first.
 - A hosted newsletter service: a third party processor with its own consent flow.
 - A captcha service: a third party and often a cookie. Both are ruled out.
 - A static host for the landing: no waitlist API and no govue `frontend` headers.
@@ -168,10 +203,20 @@ Decided on 2026-12-03:
 - 2026-12-03: the domain stays configuration. It is never hardcoded in code, texts or tests.
 - 2026-12-03: the landing is built like the solobill site: a `landing/` folder, its own Vite
   project with prerender, its own chart, independent deployment.
-- 2026-12-03: the app host redirects `/imprint`, `/impressum`, `/privacy`, `/datenschutz`,
-  `/terms` and `/agb` with a 3xx.
+- 2026-12-03: the app host redirects `/imprint`, `/impressum`, `/privacy`, `/datenschutz` and
+  `/datenschutzerklaerung` with a 3xx.
+- 2026-12-03: no terms page and no `/terms` or `/agb` redirect until there is a price.
 - 2026-12-03: every page, the application included, carries a footer with the legal links.
 - 2026-12-03: light and dark mode. Nothing govue provides is built in the site.
+
+Decided on 2026-12-04:
+
+- 2026-12-04: `<tenant>.eventory.cloud` is a shop domain. `app.eventory.cloud` is the basic app.
+- 2026-12-04: a subdomain is a shop only when its exact host is registered for a tenant.
+- 2026-12-04: an unregistered subdomain answers 404. No pattern matching of unknown hosts.
+- 2026-12-04: `app` and reserved labels can never be a tenant slug.
+- 2026-12-04: own domains per tenant stay possible through the same table.
+- 2026-12-04: tenant subdomains need a wildcard record and certificate for `*.eventory.cloud`.
 
 Decided in issue 3, date not recorded here:
 
@@ -197,10 +242,11 @@ site. Own deployment and host resolution qualify.
 
 - Trademark: is the name Eventory free to use? Owner: owner.
   Recommendation: check before the page goes live.
-- Terms: the owner rule lists `/terms` and `/agb`, but the page does not sell anything yet.
-  Owner: owner.
-  Recommendation: serve no terms page and no redirect until Eventory sells. Add both with the
-  first price.
+- Wildcard DNS and certificate for `*.eventory.cloud`. Owner: owner.
+  Recommendation: file an issue in the infrastructure repository before the first tenant
+  subdomain goes live, with a DNS challenge for the certificate.
+- Reserved labels and slug rules: who picks and approves a slug? Owner: owner.
+  Recommendation: the proposed list above, an operator approved slug, 3 to 30 characters.
 - Operator: the imprint carries over, but who contracts with tenants and processes their data?
   Owner: owner.
   Recommendation: the business behind `ostendorf.tech`, with an AVV on the landing before a
@@ -222,6 +268,6 @@ site. Own deployment and host resolution qualify.
 - Shop host to app host: should `shop.ostendorf.tech` link to the apex? Owner: owner.
   Recommendation: no link. The shop is the tenant's page, not Eventory's.
 - `www.<domain>`: Owner: owner.
-  Recommendation: redirect to the apex in ingress and DNS, never in the resolver.
+  Recommendation: redirect to the apex in ingress, never in the resolver. The label is reserved.
 - The govue issues for `optin` and the waitlist form exist for the solobill site. Owner:
   maintainer. Next: link them and check the prerender covers a multi route site.
