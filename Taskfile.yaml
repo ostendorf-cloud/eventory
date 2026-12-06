@@ -1,11 +1,45 @@
 version: "3"
 
+# Shared AGENTS.md line check. The tag and the checksum move by hand together.
+# CI and a run without a terminal need --trusted-hosts github.com for the remote include.
+# The shared task reads MODE from here, so a local run and CI both fail on a long file.
+vars:
+  MODE: fail
+
+includes:
+  shared:
+    taskfile: https://github.com/ostendorf-cloud/workflows.git//taskfiles/agents-md.yaml?ref=v0.9.0
+    checksum: 9309c557cf02835bfef5932ad1c07e3d63325b0d4fa523df5b53befbc9834410
+    flatten: true
+
 tasks:
   setup:
     desc: Install the pinned toolchain
     cmds:
       - mise trust
       - mise install
+
+  lint:fmt:
+    desc: Go format check through golangci-lint
+    cmds:
+      - golangci-lint fmt --diff
+
+  lint:golangci-config:
+    desc: golangci-lint configuration check
+    cmds:
+      - golangci-lint config verify
+
+  # The integration build tag brings integration_test.go into vet and lint. Without the tag
+  # that file is skipped and CI never checks it.
+  lint:vet:
+    desc: Go vet, including the integration tests
+    cmds:
+      - go vet -tags=integration ./...
+
+  lint:golangci:
+    desc: golangci-lint run, including the integration tests
+    cmds:
+      - golangci-lint run --build-tags=integration ./...
 
   lint:markdown:
     desc: Markdown lint, including the concept doc section order
@@ -27,10 +61,72 @@ tasks:
     cmds:
       - gitleaks git --no-banner --redact
 
+  # The reusable license workflow runs the same addlicense call with the same
+  # file set. Both stay in step by hand.
+  lint:license:
+    desc: License header check for every Go source file
+    cmds:
+      - |
+        addlicense -check -c "Simon Ostendorf" -y 2026 -f .license-header.txt \
+          $(find . -name "*.go" -not -path "./.claude/worktrees/*" -not -path "*/node_modules/*")
+
+  generate:sqlc:
+    desc: Regenerate the sqlc query code under internal/storage/postgres/sqlcgen
+    cmds:
+      - sqlc generate
+
+  # sqlc reads its schema from db/migrations itself (see sqlc.yaml), parsed
+  # statically, so this needs no database and no network.
+  generate:check:
+    desc: Fail if the committed sqlc output does not match a fresh generate
+    deps: [generate:sqlc]
+    cmds:
+      - |
+        if [ -n "$(git status --porcelain -- internal/storage/postgres/sqlcgen)" ]; then
+          echo "sqlc output is out of date; run 'task generate:sqlc' and commit the result:" >&2
+          git status --porcelain -- internal/storage/postgres/sqlcgen >&2
+          git diff -- internal/storage/postgres/sqlcgen >&2
+          exit 1
+        fi
+
+  build:
+    desc: Compile every Go package
+    cmds:
+      - go build ./...
+
+  # -short skips the tests that need a database. test:integration runs them.
+  test:go:
+    desc: Go test, without the tests that need a database
+    cmds:
+      - go test -race -count=1 -short ./...
+
+  # Needs a reachable Postgres through DATABASE_URL, so it is never part of check:
+  # check runs with no network and no port binding. The checks.yaml "integration"
+  # job runs this against a postgres:18 service container after dbmate has applied
+  # the migrations.
+  test:integration:
+    desc: Go test against a live Postgres (DATABASE_URL), including the row level security isolation test
+    cmds:
+      - go test -tags=integration -race -count=1 ./internal/...
+
   check:
     desc: Every check, one after another
     cmds:
+      - task: lint:fmt
+      - task: lint:golangci-config
+      - task: lint:vet
+      - task: lint:golangci
+      - task: lint:license
+      - task: lint:agents-md
+      - task: generate:check
       - task: lint:markdown
       - task: lint:yaml
       - task: lint:actions
       - task: lint:secrets
+      - task: build
+      - task: test:go
+
+  fmt:
+    desc: Format Go code
+    cmds:
+      - golangci-lint fmt

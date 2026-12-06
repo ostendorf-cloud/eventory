@@ -1,1 +1,39 @@
+# macOS
+.DS_Store
+
+# Agents
+.claude/settings.local.json
+.claude/.cc-writes/
 .claude/worktrees/
+
+# Go
+*.exe
+*.test
+*.out
+*.prof
+coverage.out
+bin/
+
+# Node, for the web/ package
+node_modules/
+dist/
+coverage/
+*.log
+*.tsbuildinfo
+.eslintcache
+
+# pnpm puts its store inside the project when the global one is not writable,
+# which is what a sandboxed run does.
+.pnpm-store/
+
+# Local secrets. .env.example stays tracked; nothing else named *.env or .env.* does.
+*.env
+.env
+.env.*
+!.env.example
+
+# dbmate dumps the schema after every "dbmate up". The migrations are the source of truth.
+db/schema.sql
+
+# Task's scratch directory and its remote include cache.
+.task/
