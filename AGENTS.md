@@ -64,6 +64,3 @@ nothing.
 - The Elastic License 2.0 is source available, not open source.
 - The reason: the owner wants this tool to stay a product option, so a third party must not
   offer it as a hosted service without the author's agreement.
-- `.yamllint.yaml`'s line-length limit is 140, not the baseline's 120. A pinned action reference
-  then fits on one line together with its version comment, as in the organisation's other
-  repositories.
