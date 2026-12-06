@@ -109,7 +109,7 @@ func newIntegrationEnv(ctx context.Context, databaseURL string) (*integrationEnv
 			END IF;
 		END $$`, testRole, testRole, testRolePassword),
 		fmt.Sprintf(`ALTER ROLE %s LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '%s'`, testRole, testRolePassword),
-		fmt.Sprintf(`GRANT SELECT, INSERT, UPDATE, DELETE ON tenants, accounts TO %s`, testRole),
+		fmt.Sprintf(`GRANT SELECT, INSERT, UPDATE, DELETE ON tenants, accounts, tenant_hosts TO %s`, testRole),
 	}
 
 	for _, statement := range statements {
@@ -157,6 +157,10 @@ func (e *integrationEnv) newTenant(t *testing.T) storage.Tenant {
 
 		if _, err := e.admin.Exec(ctx, `DELETE FROM accounts WHERE tenant_id = $1`, tenant.ID); err != nil {
 			t.Errorf("clean up accounts of %s: %v", tenant.ID, err)
+		}
+
+		if _, err := e.admin.Exec(ctx, `DELETE FROM tenant_hosts WHERE tenant_id = $1`, tenant.ID); err != nil {
+			t.Errorf("clean up hosts of %s: %v", tenant.ID, err)
 		}
 
 		if _, err := e.admin.Exec(ctx, `DELETE FROM tenants WHERE id = $1`, tenant.ID); err != nil {
@@ -697,5 +701,87 @@ func TestTenantRepository(t *testing.T) {
 	_, err = env.store.Tenants().Create(ctx, storage.Tenant{Slug: tenant.Slug, Name: "Again"})
 	if !errors.Is(err, storage.ErrConflict) {
 		t.Errorf("Create with a taken slug: %v, want ErrConflict", err)
+	}
+}
+
+func TestTenantHostRepository(t *testing.T) {
+	t.Parallel()
+
+	env := testEnv(t)
+	tenantA := env.newTenant(t)
+	tenantB := env.newTenant(t)
+	ctx := context.Background()
+	hosts := env.store.TenantHosts()
+
+	hostA := "a-" + uuid.NewString() + ".example.test"
+	hostB := "b-" + uuid.NewString() + ".example.test"
+
+	created, err := hosts.Create(ctx, storage.TenantHost{Host: hostA, TenantID: tenantA.ID})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+
+	if created.Host != hostA || created.TenantID != tenantA.ID || created.ID == uuid.Nil {
+		t.Errorf("Create returned %+v, want host %q for tenant %s with an id", created, hostA, tenantA.ID)
+	}
+
+	if _, err := hosts.Create(ctx, storage.TenantHost{Host: hostB, TenantID: tenantB.ID}); err != nil {
+		t.Fatalf("Create second host: %v", err)
+	}
+
+	found, err := hosts.FindByHost(ctx, hostA)
+	if err != nil {
+		t.Fatalf("FindByHost: %v", err)
+	}
+
+	if found.TenantID != tenantA.ID {
+		t.Errorf("FindByHost tenant = %s, want %s", found.TenantID, tenantA.ID)
+	}
+
+	// Matching is exact: another case is another host.
+	if _, err := hosts.FindByHost(ctx, "A"+hostA[1:]); !errors.Is(err, storage.ErrNotFound) {
+		t.Errorf("FindByHost with another case: %v, want ErrNotFound", err)
+	}
+
+	if _, err := hosts.FindByHost(ctx, "no-such-"+uuid.NewString()+".example.test"); !errors.Is(err, storage.ErrNotFound) {
+		t.Errorf("FindByHost of an unknown host: %v, want ErrNotFound", err)
+	}
+
+	// A host answers for one tenant only, also when another tenant asks.
+	if _, err := hosts.Create(ctx, storage.TenantHost{Host: hostA, TenantID: tenantB.ID}); !errors.Is(err, storage.ErrConflict) {
+		t.Errorf("Create with a taken host: %v, want ErrConflict", err)
+	}
+
+	list, err := hosts.List(ctx)
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+
+	var sawA, sawB bool
+
+	for _, host := range list {
+		sawA = sawA || host.Host == hostA
+		sawB = sawB || host.Host == hostB
+	}
+
+	if !sawA || !sawB {
+		t.Errorf("List sawA=%v sawB=%v, want both true", sawA, sawB)
+	}
+}
+
+func TestTenantHostsRefuseAnUppercaseHost(t *testing.T) {
+	t.Parallel()
+
+	env := testEnv(t)
+	tenant := env.newTenant(t)
+
+	_, err := env.admin.Exec(context.Background(),
+		`INSERT INTO tenant_hosts (host, tenant_id) VALUES ('Shop-' || gen_random_uuid()::text || '.example.test', $1)`, tenant.ID)
+	if code := pgErrorCode(err); code != sqlstateCheckViolation {
+		t.Fatalf("insert with an uppercase host: SQLSTATE %q (err %v), want %q", code, err, sqlstateCheckViolation)
+	}
+
+	if name := pgConstraint(err); name != "tenant_hosts_host_lowercase" {
+		t.Fatalf("insert with an uppercase host: constraint %q, want tenant_hosts_host_lowercase", name)
 	}
 }

@@ -10,8 +10,8 @@ var (
 	ErrNotFound = errors.New("not found")
 
 	// ErrConflict is returned when a write would violate a uniqueness
-	// constraint: a tenant slug or a (tenant, email) pair that already
-	// exists.
+	// constraint: a tenant slug, a tenant host or a (tenant, email) pair
+	// that already exists.
 	ErrConflict = errors.New("conflict")
 
 	// ErrNoTenantScope is returned by an AccountRepository method called on

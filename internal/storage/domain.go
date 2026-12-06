@@ -25,6 +25,18 @@ type Tenant struct {
 	UpdatedAt time.Time
 }
 
+// TenantHost maps one request host to the tenant that owns it. A tenant
+// subdomain and an own domain are the same kind of row. Host holds the
+// exact form the resolver compares: ASCII, lower case, no port, no
+// trailing dot. Like Tenant it carries no row level security, because it
+// is read before any tenant scope exists. See db/migrations.
+type TenantHost struct {
+	ID        uuid.UUID
+	Host      string
+	TenantID  uuid.UUID
+	CreatedAt time.Time
+}
+
 // AccountRole is the role an account holds within its tenant. The four
 // roles come from docs/concepts/eventory.md: warehouse, office, read-only
 // and owner. What each role may do is decided in the service layer, a

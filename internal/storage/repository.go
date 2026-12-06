@@ -32,6 +32,20 @@ type TenantRepository interface {
 	FindBySlug(ctx context.Context, slug string) (Tenant, error)
 }
 
+// TenantHostRepository persists and queries the hosts that resolve to a
+// tenant. Its methods are deliberately not tenant-scoped: the lookup runs
+// before any tenant scope exists. The repository stores what it is given.
+// Checking a host against the resolution rules is the job of
+// internal/tenant, before Create and again at startup over List.
+type TenantHostRepository interface {
+	// Create fails with ErrConflict when the host is already registered.
+	Create(ctx context.Context, host TenantHost) (TenantHost, error)
+	// FindByHost compares exactly. Fails with ErrNotFound for an unknown host.
+	FindByHost(ctx context.Context, host string) (TenantHost, error)
+	// List returns every registered host, ordered by host.
+	List(ctx context.Context) ([]TenantHost, error)
+}
+
 // AccountRepository persists and queries accounts. Every method must run
 // inside a context TenantScope.WithTenant produced. See ErrNoTenantScope.
 type AccountRepository interface {

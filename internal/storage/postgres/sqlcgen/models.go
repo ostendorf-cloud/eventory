@@ -27,3 +27,10 @@ type Tenant struct {
 	CreatedAt pgtype.Timestamptz
 	UpdatedAt pgtype.Timestamptz
 }
+
+type TenantHost struct {
+	ID        uuid.UUID
+	Host      string
+	TenantID  uuid.UUID
+	CreatedAt pgtype.Timestamptz
+}
