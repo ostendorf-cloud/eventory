@@ -29,15 +29,17 @@ tasks:
     cmds:
       - golangci-lint config verify
 
+  # The integration build tag brings integration_test.go into vet and lint. Without the tag
+  # that file is skipped and CI never checks it.
   lint:vet:
-    desc: Go vet
+    desc: Go vet, including the integration tests
     cmds:
-      - go vet ./...
+      - go vet -tags=integration ./...
 
   lint:golangci:
-    desc: golangci-lint run
+    desc: golangci-lint run, including the integration tests
     cmds:
-      - golangci-lint run ./...
+      - golangci-lint run --build-tags=integration ./...
 
   lint:markdown:
     desc: Markdown lint, including the concept doc section order
