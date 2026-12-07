@@ -6,7 +6,7 @@ package postgres
 import "github.com/ostendorf-cloud/eventory/internal/storage"
 
 // Accounts returns the account repository. Every method requires a
-// context storage.TenantScope.WithTenant produced.
+// context one of the Store scope methods produced.
 func (s *Store) Accounts() storage.AccountRepository {
 	return &accountRepository{}
 }

@@ -8,13 +8,15 @@ The global baseline already applies here and is not repeated below.
 ## Layout
 
 - `docs/concepts/eventory.md` is the agreed design. Issue 2 implements it in steps.
-- `db/migrations/` holds the dbmate migrations: `tenants`, `tenant_hosts` and `accounts`, with
-  the row level security policy that is the actual multi-tenancy guarantee. Every migration
-  carries its own reasoning as SQL comments. Read those before changing a table or a policy.
-- `internal/storage/` defines the domain types (`Tenant`, `TenantHost`, `Account`), the repository
-  interfaces the layers above call (`TenantRepository`, `TenantHostRepository`,
-  `AccountRepository`) and `TenantScope.WithTenant`, the one way a tenant-scoped query runs.
-  Nothing here imports pgx or the generated sqlc code.
+- `db/migrations/` holds the dbmate migrations: `tenants`, `tenant_hosts`, the global `accounts`
+  and `memberships`, with the row level security policies that are the actual multi-tenancy
+  guarantee. Every migration carries its own reasoning as SQL comments. Read those before
+  changing a table or a policy.
+- `internal/storage/` defines the domain types (`Tenant`, `TenantHost`, `Account`, `Membership`),
+  the repository interfaces the layers above call (`TenantRepository`, `TenantHostRepository`,
+  `AccountRepository`, `MembershipRepository`) and the scope methods `WithTenant`, `WithAccount`
+  and `WithTenantAccount`, the only ways a scoped query runs. Nothing here imports pgx or the
+  generated sqlc code.
 - `internal/tenant/` is pure Go and the one place that decides what a request host is: `Resolve`
   returns `marketing`, `app`, `shop` with a tenant, or `none`. It also validates shop host rows.
   Rules: `docs/concepts/landing.md`, section "Host resolution".
@@ -52,9 +54,10 @@ nothing.
 ## Constraints
 
 - Every table that holds tenant data carries `tenant_id` and a row level security policy. A table
-  without one needs a stated reason in its migration.
-- A tenant scoped repository call outside `TenantScope.WithTenant` returns `ErrNoTenantScope`. It
-  never falls back to an unscoped query.
+  without one needs a stated reason in its migration. `accounts` is global and has none: its
+  policies follow `app.account_id` and the memberships.
+- A scoped repository call outside a scope method returns `ErrNoTenantScope`, and one that needs
+  the account returns `ErrNoAccountScope`. Neither falls back to an unscoped query.
 - The application connects as a `NOSUPERUSER NOBYPASSRLS` role. Migrations run as a different,
   privileged role.
 - A branch that touches `internal/storage/postgres/sqlcgen` rebases onto `main` and runs

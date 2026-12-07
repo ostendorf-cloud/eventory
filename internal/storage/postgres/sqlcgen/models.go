@@ -11,13 +11,20 @@ import (
 
 type Account struct {
 	ID           uuid.UUID
-	TenantID     uuid.UUID
 	Email        string
 	PasswordHash pgtype.Text
-	Role         string
 	Status       string
 	CreatedAt    pgtype.Timestamptz
 	UpdatedAt    pgtype.Timestamptz
+}
+
+type Membership struct {
+	TenantID  uuid.UUID
+	AccountID uuid.UUID
+	Role      string
+	Status    string
+	CreatedAt pgtype.Timestamptz
+	UpdatedAt pgtype.Timestamptz
 }
 
 type Tenant struct {

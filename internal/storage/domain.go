@@ -37,35 +37,47 @@ type TenantHost struct {
 	CreatedAt time.Time
 }
 
-// AccountRole is the role an account holds within its tenant. The four
+// MembershipRole is the role an account holds within one tenant. The four
 // roles come from docs/concepts/eventory.md: warehouse, office, read-only
 // and owner. What each role may do is decided in the service layer, a
 // later step, not here.
-type AccountRole string
+type MembershipRole string
 
 const (
-	// AccountRoleOwner holds every right of the tenant.
-	AccountRoleOwner AccountRole = "owner"
-	// AccountRoleOffice works with jobs, offers and customers.
-	AccountRoleOffice AccountRole = "office"
-	// AccountRoleWarehouse checks gear out and in.
-	AccountRoleWarehouse AccountRole = "warehouse"
-	// AccountRoleReadOnly can look, never change.
-	AccountRoleReadOnly AccountRole = "read_only"
+	// MembershipRoleOwner holds every right of the tenant.
+	MembershipRoleOwner MembershipRole = "owner"
+	// MembershipRoleOffice works with jobs, offers and customers.
+	MembershipRoleOffice MembershipRole = "office"
+	// MembershipRoleWarehouse checks gear out and in.
+	MembershipRoleWarehouse MembershipRole = "warehouse"
+	// MembershipRoleReadOnly can look, never change.
+	MembershipRoleReadOnly MembershipRole = "read_only"
 )
 
-// AccountStatus is the lifecycle state of an account.
+// MembershipStatus is the access of one account to one tenant.
+type MembershipStatus string
+
+const (
+	// MembershipStatusActive may open the tenant.
+	MembershipStatusActive MembershipStatus = "active"
+	// MembershipStatusDisabled had its access to the tenant revoked.
+	MembershipStatusDisabled MembershipStatus = "disabled"
+)
+
+// AccountStatus is the lifecycle state of an account, valid in every
+// tenant. A disabled account cannot sign in at all.
 type AccountStatus string
 
 const (
 	// AccountStatusActive may sign in.
 	AccountStatusActive AccountStatus = "active"
-	// AccountStatusDisabled had its access revoked.
+	// AccountStatusDisabled had its login revoked.
 	AccountStatusDisabled AccountStatus = "disabled"
 )
 
-// Account is one login, scoped to exactly one tenant. A person who works
-// for two tenants holds two accounts. There is no membership table.
+// Account is one global login. It belongs to no tenant: a Membership links
+// it to each tenant it may open and carries the role it holds there. A
+// person who works for two tenants holds one account and two memberships.
 //
 // PasswordHash is nil until a later step sets it. This package never
 // hashes a password, it stores what the caller already computed. Second
@@ -73,11 +85,20 @@ const (
 // how TOTP and passkeys sit side by side.
 type Account struct {
 	ID           uuid.UUID
-	TenantID     uuid.UUID
 	Email        string
 	PasswordHash *string
-	Role         AccountRole
 	Status       AccountStatus
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+}
+
+// Membership says that an account may open a tenant, in a role. The pair
+// TenantID and AccountID is unique.
+type Membership struct {
+	TenantID  uuid.UUID
+	AccountID uuid.UUID
+	Role      MembershipRole
+	Status    MembershipStatus
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }

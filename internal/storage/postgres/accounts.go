@@ -13,29 +13,28 @@ import (
 )
 
 // accountRepository satisfies storage.AccountRepository. Every method
-// requires a context storage.TenantScope.WithTenant produced. See
-// txFromContext.
+// requires a context one of the Store scope methods produced. See
+// scopeFromContext.
 type accountRepository struct{}
 
 // Create implements storage.AccountRepository.
 func (r *accountRepository) Create(ctx context.Context, account storage.Account) (storage.Account, error) {
-	scope, err := scopeFromContext(ctx)
+	scope, err := accountScopeFromContext(ctx)
 	if err != nil {
 		return storage.Account{}, err
 	}
 
-	// CreateAccount takes tenant_id from its caller, so this comparison is
-	// the repository's own layer for inserts. The policy still refuses a
+	// CreateAccount takes the id from its caller, so this comparison is the
+	// repository's own layer for inserts. The policy still refuses a
 	// mismatch that gets past it.
-	if account.TenantID != scope.tenantID {
-		return storage.Account{}, storage.ErrTenantMismatch
+	if account.ID != scope.accountID {
+		return storage.Account{}, storage.ErrAccountMismatch
 	}
 
 	row, err := sqlcgen.New(scope.tx).CreateAccount(ctx, sqlcgen.CreateAccountParams{
-		TenantID:     account.TenantID,
+		ID:           account.ID,
 		Email:        account.Email,
 		PasswordHash: ptrToText(account.PasswordHash),
-		Role:         string(account.Role),
 		Status:       string(account.Status),
 	})
 	if err != nil {
@@ -77,12 +76,12 @@ func (r *accountRepository) FindByEmail(ctx context.Context, email string) (stor
 
 // List implements storage.AccountRepository.
 func (r *accountRepository) List(ctx context.Context) ([]storage.Account, error) {
-	tx, err := txFromContext(ctx)
+	scope, err := tenantScopeFromContext(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	rows, err := sqlcgen.New(tx).ListAccounts(ctx)
+	rows, err := sqlcgen.New(scope.tx).ListAccounts(ctx)
 	if err != nil {
 		return nil, mapReadError(err)
 	}
@@ -97,14 +96,13 @@ func (r *accountRepository) List(ctx context.Context) ([]storage.Account, error)
 
 // Update implements storage.AccountRepository.
 func (r *accountRepository) Update(ctx context.Context, account storage.Account) (storage.Account, error) {
-	tx, err := txFromContext(ctx)
+	scope, err := accountScopeFromContext(ctx)
 	if err != nil {
 		return storage.Account{}, err
 	}
 
-	row, err := sqlcgen.New(tx).UpdateAccount(ctx, sqlcgen.UpdateAccountParams{
+	row, err := sqlcgen.New(scope.tx).UpdateAccount(ctx, sqlcgen.UpdateAccountParams{
 		ID:     account.ID,
-		Role:   string(account.Role),
 		Status: string(account.Status),
 	})
 	if err != nil {
@@ -117,10 +115,8 @@ func (r *accountRepository) Update(ctx context.Context, account storage.Account)
 func accountFromRow(row sqlcgen.Account) storage.Account {
 	return storage.Account{
 		ID:           row.ID,
-		TenantID:     row.TenantID,
 		Email:        row.Email,
 		PasswordHash: textToPtr(row.PasswordHash),
-		Role:         storage.AccountRole(row.Role),
 		Status:       storage.AccountStatus(row.Status),
 		CreatedAt:    timeFromTimestamptz(row.CreatedAt),
 		UpdatedAt:    timeFromTimestamptz(row.UpdatedAt),
